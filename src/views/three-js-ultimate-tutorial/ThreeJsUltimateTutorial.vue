@@ -13,6 +13,9 @@ import { setupCoffeeSmoke } from '@/views/three-js-ultimate-tutorial/composables
 import { setupHologram } from '@/views/three-js-ultimate-tutorial/composables/setupHologram.ts'
 import { setupFireworks } from '@/views/three-js-ultimate-tutorial/composables/setupFireworks.ts'
 import { setupLightsShading } from '@/views/three-js-ultimate-tutorial/composables/setupLightsShading.ts'
+import { setupRagingSeaShading } from '@/views/three-js-ultimate-tutorial/composables/setupRagingSeaShading.ts'
+import { setupHalftoneShading } from '@/views/three-js-ultimate-tutorial/composables/setupHalftoneShading.ts'
+import { setupEarth } from '@/views/three-js-ultimate-tutorial/composables/setupEarth.ts'
 import {
   useScenePicking,
   type ScenePickHit,
@@ -56,6 +59,9 @@ let disposeCoffeeSmoke: (() => void) | undefined
 let disposeHologram: (() => void) | undefined
 let disposeFireworks: (() => void) | undefined
 let disposeLightsShading: (() => void) | undefined
+let disposeRagingSeaShading: (() => void) | undefined
+let disposeHalftoneShading: (() => void) | undefined
+let disposeEarth: (() => void) | undefined
 
 onMounted(async () => {
   await initScene()
@@ -137,21 +143,21 @@ onMounted(async () => {
   // } | null
   // disposeShader = shaderApi?.dispose
 
-  const ragingSeaApi = (await setupRagingSea({
-    scene,
-    camera,
-    renderer,
-    controls,
-    setFrameRender,
-    registerObject,
-    unregisterObject,
-    setPickingBlocked: setBlocked,
-    onBeforeRender,
-  })) as {
-    dispose: () => void
-    updatePetal: (hit: ScenePickHit) => void
-  } | null
-  disposeRagingSea = ragingSeaApi?.dispose
+  // const ragingSeaApi = (await setupRagingSea({
+  //   scene,
+  //   camera,
+  //   renderer,
+  //   controls,
+  //   setFrameRender,
+  //   registerObject,
+  //   unregisterObject,
+  //   setPickingBlocked: setBlocked,
+  //   onBeforeRender,
+  // })) as {
+  //   dispose: () => void
+  //   updatePetal: (hit: ScenePickHit) => void
+  // } | null
+  // disposeRagingSea = ragingSeaApi?.dispose
 
   // const animatedGalaxyApi = (await setupAnimatedGalaxy({
   //   scene,
@@ -234,6 +240,54 @@ onMounted(async () => {
   // } | null
   // disposeLightsShading = lightsShadingApi?.dispose
 
+  // const ragingSeaShadingApi = (await setupRagingSeaShading({
+  //   scene,
+  //   camera,
+  //   renderer,
+  //   controls,
+  //   setFrameRender,
+  //   registerObject,
+  //   unregisterObject,
+  //   setPickingBlocked: setBlocked,
+  //   onBeforeRender,
+  // })) as {
+  //   dispose: () => void
+  //   updatePetal: (hit: ScenePickHit) => void
+  // } | null
+  // disposeRagingSeaShading = ragingSeaShadingApi?.dispose
+
+  // const halftoneShadingApi = (await setupHalftoneShading({
+  //   scene,
+  //   camera,
+  //   renderer,
+  //   controls,
+  //   setFrameRender,
+  //   registerObject,
+  //   unregisterObject,
+  //   setPickingBlocked: setBlocked,
+  //   onBeforeRender,
+  // })) as {
+  //   dispose: () => void
+  //   addFireworks: (hit: ScenePickHit) => void
+  // } | null
+  // disposeHalftoneShading = halftoneShadingApi?.dispose
+
+  const earthApi = (await setupEarth({
+    scene,
+    camera,
+    renderer,
+    controls,
+    setFrameRender,
+    registerObject,
+    unregisterObject,
+    setPickingBlocked: setBlocked,
+    onBeforeRender,
+  })) as {
+    dispose: () => void
+    addFireworks: (hit: ScenePickHit) => void
+  } | null
+  disposeEarth = earthApi?.dispose
+
   bindPicking()
 })
 
@@ -262,6 +316,12 @@ onUnmounted(() => {
   disposeFireworks = undefined
   disposeLightsShading?.()
   disposeLightsShading = undefined
+  disposeRagingSeaShading?.()
+  disposeRagingSeaShading = undefined
+  disposeHalftoneShading?.()
+  disposeHalftoneShading = undefined
+  disposeEarth?.()
+  disposeEarth = undefined
 })
 </script>
 
