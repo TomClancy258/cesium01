@@ -228,7 +228,7 @@ export async function setupRagingSeaShading(
       return positionFromLocal
     })()
 
-    const ambient=getPointLight(
+    const ambient=getAmbientLight(
       vec3(1.0),vec3(1,2,1),
       1.0,0.3
     )

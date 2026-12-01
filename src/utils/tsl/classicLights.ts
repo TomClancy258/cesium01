@@ -68,7 +68,7 @@ export const getDirectionalLight=Fn((
   specular.assign(specular.pow(20))
 
   return color.mul(shading).mul(intensity)
-    .add(specular.mul(color,intensity))
+    .add(color.mul(intensity,specular))
 })
 
 export const getPointLight=Fn((
@@ -77,6 +77,7 @@ export const getPointLight=Fn((
   const pointLightVector=position.sub(positionWorld)
   const pointLightDir=pointLightVector.normalize()
   const normalDir=normalWorld.normalize()
+  //shading 漫反射，从最近点到四周由1到0
   const shading=pointLightDir.dot(normalDir).max(0)
 
   const reflection=pointLightDir.negate().reflect(normalDir)
@@ -86,6 +87,11 @@ export const getPointLight=Fn((
 
   const pointLightDist=pointLightVector.length().mul(decay).oneMinus().max(0)
 
+  //最终色 ≈ 基色 × (环境光 + 漫反射(diffuse))  +  高光
   return color.mul(shading,intensity,pointLightDist)
-    .add(specular.mul(color,intensity,pointLightDist))
+    .add(color.mul(specular,intensity,pointLightDist)) //这个是高光
 })
+
+//	                        中文	                怎么算
+// 漫反射 diffuse             Rough 表面把光打散     N · L（shading），不用 reflect()
+// 镜面反射 specular/reflect   光滑面像镜子一样反光      reflect(-L, N)，再和视线做 dot → 你的高光
