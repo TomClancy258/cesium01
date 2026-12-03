@@ -16,6 +16,7 @@ import { setupLightsShading } from '@/views/three-js-ultimate-tutorial/composabl
 import { setupRagingSeaShading } from '@/views/three-js-ultimate-tutorial/composables/setupRagingSeaShading.ts'
 import { setupHalftoneShading } from '@/views/three-js-ultimate-tutorial/composables/setupHalftoneShading.ts'
 import { setupEarth } from '@/views/three-js-ultimate-tutorial/composables/setupEarth.ts'
+import { setupParticlesCursorAnimation } from '@/views/three-js-ultimate-tutorial/composables/setupParticlesCursorAnimation.ts'
 import {
   useScenePicking,
   type ScenePickHit,
@@ -27,6 +28,7 @@ const { containerRef, scene, camera, renderer, controls, setFrameRender, initSce
 let addImpact: ((hit: ScenePickHit) => void) | undefined
 let updateSphereParticles: ((hit: ScenePickHit) => void) | undefined
 let addFireworks: ((hit: ScenePickHit) => void) | undefined
+let offsetParticles: ((hit: ScenePickHit) => void) | undefined
 
 const {
   registerObject,
@@ -37,14 +39,15 @@ const {
 } = useScenePicking({
   camera,
   renderer,
-  onHover: (_hit) => {
+  onHover: (hit) => {
     // console.log('[WebGPU] hover', hit?.object.name ?? null, hit?.point ?? null)
     // updateSphereParticles(hit)
     // 雪地球体跟随在 setupSnow 内用数学平面求交，不走网格拾取
+    offsetParticles(hit)
   },
   onSelect: (hit) => {
     // addImpact?.(hit)
-    addFireworks(hit)
+    // addFireworks(hit)
   },
 })
 
@@ -62,6 +65,7 @@ let disposeLightsShading: (() => void) | undefined
 let disposeRagingSeaShading: (() => void) | undefined
 let disposeHalftoneShading: (() => void) | undefined
 let disposeEarth: (() => void) | undefined
+let disposeParticlesCursorAnimation: (() => void) | undefined
 
 onMounted(async () => {
   await initScene()
@@ -272,7 +276,23 @@ onMounted(async () => {
   // } | null
   // disposeHalftoneShading = halftoneShadingApi?.dispose
 
-  const earthApi = (await setupEarth({
+  // const earthApi = (await setupEarth({
+  //   scene,
+  //   camera,
+  //   renderer,
+  //   controls,
+  //   setFrameRender,
+  //   registerObject,
+  //   unregisterObject,
+  //   setPickingBlocked: setBlocked,
+  //   onBeforeRender,
+  // })) as {
+  //   dispose: () => void
+  //   addFireworks: (hit: ScenePickHit) => void
+  // } | null
+  // disposeEarth = earthApi?.dispose
+
+  const particlesCursorAnimationApi = (await setupParticlesCursorAnimation({
     scene,
     camera,
     renderer,
@@ -286,7 +306,8 @@ onMounted(async () => {
     dispose: () => void
     addFireworks: (hit: ScenePickHit) => void
   } | null
-  disposeEarth = earthApi?.dispose
+  disposeParticlesCursorAnimation = particlesCursorAnimationApi?.dispose
+  offsetParticles = particlesCursorAnimationApi?.offsetParticles
 
   bindPicking()
 })
@@ -294,6 +315,7 @@ onMounted(async () => {
 onUnmounted(() => {
   unbindPicking()
   addImpact = undefined
+  offsetParticles = undefined
   disposeGalaxy?.()
   disposeGalaxy = undefined
   disposePhysics?.()
@@ -322,6 +344,8 @@ onUnmounted(() => {
   disposeHalftoneShading = undefined
   disposeEarth?.()
   disposeEarth = undefined
+  disposeParticlesCursorAnimation?.()
+  disposeParticlesCursorAnimation = undefined
 })
 </script>
 
