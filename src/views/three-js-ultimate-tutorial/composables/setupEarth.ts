@@ -380,6 +380,13 @@ export async function setupEarth(
     scene.value?.remove(root)
     dracoLoader?.dispose()
     dracoLoader = null
+
+    if (sunEarthPane) {
+      pane.dispose()
+    }
+    if (paneContainer) {
+      paneContainer.remove()
+    }
   }
 
   return { dispose }

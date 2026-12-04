@@ -57,7 +57,6 @@ import {
   sin,
 } from 'three/tsl'
 import { getAmbientLight, getDirectionalLight, getPointLight } from '@/utils/tsl/classicLights'
-import { useThrottleFn } from '@vueuse/core'
 
 type BeforeRenderHandle = (fn: () => void) => () => void
 
@@ -107,11 +106,19 @@ export async function setupParticlesCursorAnimation(
     return loader
   }
 
-  const cursor={
-    positionFromParticlesPlan:uniform(vec3(0,0,0)),
-    radius:float(0.3),
-    previousPosition:new THREE.Vector3(0,0,0),
-    distance:uniform(float(0))
+  // 抬起跟手、落下 CPU 衰减（多数项目 / 老师 canvas 渐隐同一思路）
+  const cursor = {
+    // positionFromParticlesPlan:uniform(vec3(0,0,0)),
+    // radius:float(0.3),
+    // previousPosition:new THREE.Vector3(0,0,0),
+    // distance:uniform(float(0))
+
+    positionFromParticlesPlan: uniform(vec3(0, 0, 0)),
+    radius: float(0.3),
+    previousPosition: new THREE.Vector3(0, 0, 0),
+    lift: uniform(float(0)),
+    liftDecay: 0.96, // 越小掉得越快，约 0.95~0.98
+    motionScale: 0.05,
   }
 
   let particles:THREE.Mesh|null=null
@@ -151,12 +158,19 @@ export async function setupParticlesCursorAnimation(
       depthWrite: false,
     })
 
-    particlesMaterial.positionNode=Fn(()=>{
-      const distFromCursor=cursor.positionFromParticlesPlan.distance(instancePosition)
-      const motionStrength = cursor.distance.min(1) //取它和1之间的最小值
-      // const movingMask=cursor.distance.step(0) //>=0; return1
-      const cursorCircleIntensity=distFromCursor.smoothstep(0,cursor.radius.mul(3)).oneMinus().mul(motionStrength)
-      return instancePosition.add(vec3(0,0,cursorCircleIntensity))
+    particlesMaterial.positionNode = Fn(() => {
+      const distFromCursor = cursor.positionFromParticlesPlan.distance(instancePosition)
+      const cursorCircleIntensity = distFromCursor
+        .smoothstep(0, cursor.radius.mul(3))
+        .oneMinus()
+        .mul(cursor.lift, 50)
+      return instancePosition.add(vec3(0, 0, cursorCircleIntensity))
+
+      // const distFromCursor=cursor.positionFromParticlesPlan.distance(instancePosition)
+      // const motionStrength = cursor.distance.min(1) //取它和1之间的最小值
+      //// const movingMask=cursor.distance.step(0) //>=0; return1
+      // const cursorCircleIntensity=distFromCursor.smoothstep(0,cursor.radius.mul(3)).oneMinus().mul(motionStrength,10)
+      // return instancePosition.add(vec3(0,0,cursorCircleIntensity))
     })()
 
     // particlesMaterial.scaleNode=range(0.01,0.05)
@@ -214,11 +228,30 @@ export async function setupParticlesCursorAnimation(
     cursor.positionFromParticlesPlan.value.copy(localPosition)
   }
 
-  const getCursorDistance=useThrottleFn(()=>{
-    const localPosition=cursor.positionFromParticlesPlan.value
-    cursor.distance.value=localPosition.distanceTo(cursor.previousPosition)
+  const updateCursorLift = () => {
+    // const localPosition=cursor.positionFromParticlesPlan.value
+    // cursor.distance.value=localPosition.distanceTo(cursor.previousPosition)
+    // cursor.previousPosition.copy(localPosition)
+
+    const localPosition = cursor.positionFromParticlesPlan.value
+    //相对上一帧移动了多远 × motionScale，再封顶到 1。
+    // 动得快 → 接近 1；几乎不动 → 接近 0。
+    const instant = Math.min(
+      localPosition.distanceTo(cursor.previousPosition) * cursor.motionScale,
+      1,
+    )
     cursor.previousPosition.copy(localPosition)
-  }, 0, true, true)
+
+    if (instant > cursor.lift.value) { //这一帧比当前鼓包还「猛」→ 立刻抬到 instant（跟手）。
+      cursor.lift.value = instant
+    } else { //没那么猛（含停住）→ lift *= 0.96 慢慢掉；小到几乎没有就置 0，避免无限漂小数。
+      //*= 0.96 是指数衰减：60 帧大约 0.96^60 ≈ 0.09，要好几帧～一两秒才接近 0。看起来就是缓降。
+      // 不要用 throttle。 节流会变成一顿一顿往下跳；缓降靠的就是每帧乘一点点。
+      cursor.lift.value *= cursor.liftDecay //
+      if (cursor.lift.value < 1e-4) cursor.lift.value = 0
+    }
+    //shader 用 lift 乘圆形成高度，所以：移动时鼓起，停住后在原地缓缓落下。
+  }
 
   try {
     await createParticles()
@@ -231,8 +264,7 @@ export async function setupParticlesCursorAnimation(
   timer.connect(document)
   const unsubscribeBeforeRender = options.onBeforeRender(() => {
     timer.update()
-    const elapsed = timer.getElapsed()
-    getCursorDistance()
+    updateCursorLift()
   })
 
   //若写了 particlesMaterial.map = planeMap → 会被清掉
@@ -275,8 +307,8 @@ export async function setupParticlesCursorAnimation(
     }
 
     if (interactivePlane) {
-      options.unregisterObject?.(plane)
-      interactivePlane=null
+      options.unregisterObject?.(interactivePlane)
+      interactivePlane = null
     }
 
     dracoLoader?.dispose()

@@ -17,6 +17,7 @@ import { setupRagingSeaShading } from '@/views/three-js-ultimate-tutorial/compos
 import { setupHalftoneShading } from '@/views/three-js-ultimate-tutorial/composables/setupHalftoneShading.ts'
 import { setupEarth } from '@/views/three-js-ultimate-tutorial/composables/setupEarth.ts'
 import { setupParticlesCursorAnimation } from '@/views/three-js-ultimate-tutorial/composables/setupParticlesCursorAnimation.ts'
+import { setupParticlesMorphing } from '@/views/three-js-ultimate-tutorial/composables/setupParticlesMorphing.ts'
 import {
   useScenePicking,
   type ScenePickHit,
@@ -43,7 +44,7 @@ const {
     // console.log('[WebGPU] hover', hit?.object.name ?? null, hit?.point ?? null)
     // updateSphereParticles(hit)
     // 雪地球体跟随在 setupSnow 内用数学平面求交，不走网格拾取
-    offsetParticles(hit)
+    // offsetParticles(hit)
   },
   onSelect: (hit) => {
     // addImpact?.(hit)
@@ -66,6 +67,7 @@ let disposeRagingSeaShading: (() => void) | undefined
 let disposeHalftoneShading: (() => void) | undefined
 let disposeEarth: (() => void) | undefined
 let disposeParticlesCursorAnimation: (() => void) | undefined
+let disposeParticlesMorphing: (() => void) | undefined
 
 onMounted(async () => {
   await initScene()
@@ -292,7 +294,24 @@ onMounted(async () => {
   // } | null
   // disposeEarth = earthApi?.dispose
 
-  const particlesCursorAnimationApi = (await setupParticlesCursorAnimation({
+  // const particlesCursorAnimationApi = (await setupParticlesCursorAnimation({
+  //   scene,
+  //   camera,
+  //   renderer,
+  //   controls,
+  //   setFrameRender,
+  //   registerObject,
+  //   unregisterObject,
+  //   setPickingBlocked: setBlocked,
+  //   onBeforeRender,
+  // })) as {
+  //   dispose: () => void
+  //   addFireworks: (hit: ScenePickHit) => void
+  // } | null
+  // disposeParticlesCursorAnimation = particlesCursorAnimationApi?.dispose
+  // offsetParticles = particlesCursorAnimationApi?.offsetParticles
+
+  const particlesMorphingApi = (await setupParticlesMorphing({
     scene,
     camera,
     renderer,
@@ -306,8 +325,7 @@ onMounted(async () => {
     dispose: () => void
     addFireworks: (hit: ScenePickHit) => void
   } | null
-  disposeParticlesCursorAnimation = particlesCursorAnimationApi?.dispose
-  offsetParticles = particlesCursorAnimationApi?.offsetParticles
+  disposeParticlesMorphing = particlesMorphingApi?.dispose
 
   bindPicking()
 })
@@ -346,6 +364,8 @@ onUnmounted(() => {
   disposeEarth = undefined
   disposeParticlesCursorAnimation?.()
   disposeParticlesCursorAnimation = undefined
+  disposeParticlesMorphing?.()
+  disposeParticlesMorphing = undefined
 })
 </script>
 
