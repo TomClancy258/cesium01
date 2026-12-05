@@ -19,6 +19,9 @@ import { setupEarth } from '@/views/three-js-ultimate-tutorial/composables/setup
 import { setupParticlesCursorAnimation } from '@/views/three-js-ultimate-tutorial/composables/setupParticlesCursorAnimation.ts'
 import { setupParticlesMorphing } from '@/views/three-js-ultimate-tutorial/composables/setupParticlesMorphing.ts'
 import {
+  setupGpgpuFlowFieldParticles,
+} from '@/views/three-js-ultimate-tutorial/composables/setupGpgpuFlowFieldParticles.ts'
+import {
   useScenePicking,
   type ScenePickHit,
 } from '@/views/webgpu-tsl/composables/useScenePicking.ts'
@@ -68,6 +71,7 @@ let disposeHalftoneShading: (() => void) | undefined
 let disposeEarth: (() => void) | undefined
 let disposeParticlesCursorAnimation: (() => void) | undefined
 let disposeParticlesMorphing: (() => void) | undefined
+let disposeGpgpuFlowFieldParticles: (() => void) | undefined
 
 onMounted(async () => {
   await initScene()
@@ -311,7 +315,23 @@ onMounted(async () => {
   // disposeParticlesCursorAnimation = particlesCursorAnimationApi?.dispose
   // offsetParticles = particlesCursorAnimationApi?.offsetParticles
 
-  const particlesMorphingApi = (await setupParticlesMorphing({
+  // const particlesMorphingApi = (await setupParticlesMorphing({
+  //   scene,
+  //   camera,
+  //   renderer,
+  //   controls,
+  //   setFrameRender,
+  //   registerObject,
+  //   unregisterObject,
+  //   setPickingBlocked: setBlocked,
+  //   onBeforeRender,
+  // })) as {
+  //   dispose: () => void
+  //   addFireworks: (hit: ScenePickHit) => void
+  // } | null
+  // disposeParticlesMorphing = particlesMorphingApi?.dispose
+
+  const gpgpuFlowFieldParticlesApi = (await setupGpgpuFlowFieldParticles({
     scene,
     camera,
     renderer,
@@ -325,7 +345,7 @@ onMounted(async () => {
     dispose: () => void
     addFireworks: (hit: ScenePickHit) => void
   } | null
-  disposeParticlesMorphing = particlesMorphingApi?.dispose
+  disposeGpgpuFlowFieldParticles = gpgpuFlowFieldParticlesApi?.dispose
 
   bindPicking()
 })
@@ -366,6 +386,8 @@ onUnmounted(() => {
   disposeParticlesCursorAnimation = undefined
   disposeParticlesMorphing?.()
   disposeParticlesMorphing = undefined
+  disposeGpgpuFlowFieldParticles?.()
+  disposeGpgpuFlowFieldParticles = undefined
 })
 </script>
 

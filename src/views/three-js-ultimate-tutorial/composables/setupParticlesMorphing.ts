@@ -9,6 +9,7 @@ import {
   Fn,
   vec4,
   max,
+  varying,
   range,
   rand,
   objectPosition,
@@ -108,16 +109,31 @@ export async function setupParticlesMorphing(
   }
 
   let modelsScene: THREE.Group | THREE.Object3D | null = null
+
   interface Particles {
+    mesh: THREE.Sprite | null
+    index: number
     maxCount: number
     positions: THREE.InstancedBufferAttribute[]
+    /** TSL 固定绑定的两套「当前→目标」缓冲，morph 时只改 array */
+    liveSource: THREE.InstancedBufferAttribute | null
+    liveTarget: THREE.InstancedBufferAttribute | null
     sizes: THREE.InstancedBufferAttribute | null
     uProgress: THREE.UniformNode<number>
     uSize: THREE.UniformNode<number>
+    sourceColor: THREE.UniformNode<THREE.Color>
+    targetColor: THREE.UniformNode<THREE.Color>
   }
+
   const particles: Particles = {
+    mesh: null,
+    index: 0,
     maxCount: 0,
     positions: [],
+    liveSource: null,
+    liveTarget: null,
+    sourceColor:uniform(color('#ff7300')),
+    targetColor:uniform(color('#0091ff')),
     sizes: null,
     uProgress: uniform(float(0)),
     uSize: uniform(float(0.5)),
@@ -134,15 +150,19 @@ export async function setupParticlesMorphing(
     //   if (child.isMesh) child.material = material
     // })
 
-    const positions = modelsScene.children.map((child) => child.geometry.attributes.position as THREE.BufferAttribute)
+    const positions = modelsScene.children.map(
+      (child) => child.geometry.attributes.position as THREE.BufferAttribute,
+    )
     // console.log("positions", positions);
-    positions.forEach((position:THREE.BufferAttribute) => {
+    positions.forEach((position: THREE.BufferAttribute) => {
       if (position.count > particles.maxCount) {
         particles.maxCount = position.count
       }
     })
 
-    positions.forEach((position:THREE.BufferAttribute) => {
+    //position是BufferAttribute(类似InstancedBufferAttribute)但不是InstancedBufferAttribute，
+    //要继续拆成Float32Array，再转换为InstancedBufferAttribute，再push到positions:THREE.InstancedBufferAttribute[]里。
+    positions.forEach((position: THREE.BufferAttribute) => {
       const originalArray = position.array
       const newArray = new Float32Array(particles.maxCount * 3)
 
@@ -173,63 +193,91 @@ export async function setupParticlesMorphing(
     // root.add(gltf.scene)
   }
 
-  let particlesMesh:THREE.Mesh|null=null
-  const createParticles=()=>{
-    const sourcePositionAttribute = particles.positions[0]
-    const targetPositionAttribute = particles.positions[1]
+  const createParticles = () => {
+    // const sourcePositionAttribute = particles.positions[0]
+    // const targetPositionAttribute = particles.positions[1]
     // 他是 tsl 节点，别放进 particles.positions 里
-    const sourceInstancePosition = instancedBufferAttribute(sourcePositionAttribute)
-    const targetInstancePosition = instancedBufferAttribute(targetPositionAttribute)
+    // const sourceInstancePosition = instancedBufferAttribute(sourcePositionAttribute)
+    // const targetInstancePosition = instancedBufferAttribute(targetPositionAttribute)
+    // const aSize = instancedBufferAttribute(particles.sizes)
+
+    // 两套活缓冲：TSL 始终绑它们；morph 时只拷贝数据（不要用 uniform 存整表位置）
+    particles.liveSource = new THREE.InstancedBufferAttribute(
+      new Float32Array(particles.positions[0].array as Float32Array),
+      3,
+    )
+    particles.liveTarget = new THREE.InstancedBufferAttribute(
+      new Float32Array(particles.positions[1].array as Float32Array),
+      3,
+    )
+
+    const sourceInstancePosition = instancedBufferAttribute(particles.liveSource)
+    const targetInstancePosition = instancedBufferAttribute(particles.liveTarget)
     const aSize = instancedBufferAttribute(particles.sizes!)
 
     const particlesMaterial = new THREE.PointsNodeMaterial({
-      // positionNode: instancePosition,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       sizeAttenuation: true,
     })
 
-    particlesMesh = new THREE.Sprite(particlesMaterial)
-    particlesMesh.count = particles.maxCount
-    root.add(particlesMesh)
+    particles.mesh = new THREE.Sprite(particlesMaterial)
+    particles.mesh.count = particles.maxCount
+    particles.mesh.frustumCulled = false
+    root.add(particles.mesh)
 
-    particlesMaterial.positionNode=Fn(()=>{
-      //noise=[0,1]
-      // const noise=mx_noise_float(sourceInstancePosition).add(1).mul(0.5)
-
-      //没有固定全部粒子在其自己的 0.4 内完成变换
-      // const progress=particles.uProgress.smoothstep(noise,1)
-      // const positionFromLocal=progress.mix(sourceInstancePosition,targetInstancePosition)
-
-      const sourceNoise=mx_noise_float(sourceInstancePosition)
-      const targetNoise=mx_noise_float(targetInstancePosition)
-      const noise = mix(sourceNoise, targetNoise, particles.uProgress);
-      noise.assign(noise.add(1).mul(0.5))
-
-      const duration=float(0.6)
-      const delay=duration.oneMinus().mul(noise)
-      const end=delay.add(duration)
-      const progress=particles.uProgress.smoothstep(delay,end)
-      const positionFromLocal=progress.mix(sourceInstancePosition,targetInstancePosition)
-
-      return positionFromLocal
+    const vNoise=varying(float(0))
+    particlesMaterial.positionNode = Fn(() => {
+      const sourceNoise = mx_noise_float(sourceInstancePosition)
+      const targetNoise = mx_noise_float(targetInstancePosition)
+      vNoise.assign(mix(sourceNoise, targetNoise, particles.uProgress))
+      vNoise.assign(vNoise.add(1).mul(0.5))
+      const duration = float(0.6)
+      const delay = duration.oneMinus().mul(vNoise)
+      const end = delay.add(duration)
+      const progress = particles.uProgress.smoothstep(delay, end)
+      return progress.mix(sourceInstancePosition, targetInstancePosition)
     })()
 
-    particlesMaterial.sizeNode = aSize.mul(particles.uSize,0.3)
-    //方案	                                  区别
-    // hash(instanceIndex)                  GPU，值和instanceIndex有关
-    // rand(position.xy)                    和顶点坐标有关
-    // InstancedBufferAttribute（aSize）     CPU 预烘焙，完全随机
+    //particlesMaterial.sizeNode = aSize.mul(particles.uSize,0.3)
+    //     //方案                                    区别
+    //     // hash(instanceIndex)                  GPU，值和instanceIndex有关
+    //     // rand(position.xy)                    和顶点坐标有关
+    //     // InstancedBufferAttribute（aSize）     CPU 预烘焙，完全随机
+    particlesMaterial.sizeNode = aSize.mul(particles.uSize, 0.3)
 
     particlesMaterial.opacityNode = Fn(() => {
       const radius = float(0.5)
       const distToCenter = distance(uv(), vec2(0.5, 0.5))
       const aa = max(fwidth(distToCenter), 0.002)
-      const circle = distToCenter.smoothstep(radius.sub(aa), radius.add(aa)).oneMinus()
-      return circle
+      return distToCenter.smoothstep(radius.sub(aa), radius.add(aa)).oneMinus()
+    })()
+
+    //先有顶点侧的 positionNode，再有片元侧的 colorNode
+    particlesMaterial.colorNode = Fn(() => {
+      return vNoise.mix(particles.sourceColor,particles.targetColor)
     })()
   }
 
+  /** 对齐 Journey：当前形态 → positions[index]，再播 uProgress 0→1 */
+  const morph = (index: number) => {
+    if (!particles.liveSource || !particles.liveTarget) return
+    if (index < 0 || index >= particles.positions.length) return
+
+    const from = particles.positions[particles.index].array as Float32Array
+    const to = particles.positions[index].array as Float32Array
+    ;(particles.liveSource.array as Float32Array).set(from)
+    ;(particles.liveTarget.array as Float32Array).set(to)
+    particles.liveSource.needsUpdate = true
+    particles.liveTarget.needsUpdate = true
+
+    gsap.fromTo(
+      particles.uProgress,
+      { value: 0 },
+      { value: 1, duration: 3, ease: 'linear', onUpdate: () => particlesPane?.refresh() },
+    )
+    particles.index = index
+  }
 
   try {
     await loadModels()
@@ -244,8 +292,8 @@ export async function setupParticlesMorphing(
     timer.update()
   })
 
-  let paneContainer=null
-  let particlesPane=null
+  let paneContainer = null
+  let particlesPane = null
   const createPane = () => {
     //不会自动清掉。 局部变量出作用域，只是 JS 里没名字了；DOM 和 Pane 内部监听还挂着。
     paneContainer = document.createElement('div')
@@ -257,7 +305,7 @@ export async function setupParticlesMorphing(
     })
     document.body.appendChild(paneContainer)
 
-    particlesPane = new Pane({ title: 'ModelParticles', container:paneContainer })
+    particlesPane = new Pane({ title: 'ModelParticles', container: paneContainer })
 
     const particlesFolder = particlesPane.addFolder({ title: 'Particles' })
     particlesFolder.addBinding(particles.uProgress, 'value', {
@@ -273,11 +321,12 @@ export async function setupParticlesMorphing(
       step: 0.01,
     })
 
-    // const earthFolder = particlesPane.addFolder({ title: 'Earth' })
-    // earthFolder.addBinding(earthParams.atmosphere.uTwilightColor, 'value', {
-    //   label: 'uTwilightColor',
-    //   color: { type: 'float' },
-    // })
+    for (let i = 0; i < particles.positions.length; i++) {
+      const morphIndex = i
+      particlesFolder
+        .addButton({ title: `morph${morphIndex}` })
+        .on('click', () => morph(morphIndex))
+    }
   }
   createPane()
 
@@ -309,17 +358,21 @@ export async function setupParticlesMorphing(
       modelsScene = null
     }
 
-    // 从模型拷出来的实例属性
+    // 从模型拷出来的实例属性 + morph 活缓冲
     particles.positions.forEach((attr) => attr.dispose())
     particles.positions.length = 0
+    particles.liveSource?.dispose()
+    particles.liveTarget?.dispose()
+    particles.liveSource = null
+    particles.liveTarget = null
     particles.sizes?.dispose()
     particles.sizes = null
 
     disposeObject3D(root) // Sprite 不走 Mesh 分支时，下面再兜底
-    if (particlesMesh) {
-      const mat = particlesMesh.material as THREE.Material
+    if (particles.mesh) {
+      const mat = particles.mesh.material as THREE.Material
       mat?.dispose()
-      particlesMesh = null
+      particles.mesh = null
     }
 
     scene.value?.remove(root)
