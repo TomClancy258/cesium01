@@ -19,8 +19,20 @@ import { setupEarth } from '@/views/three-js-ultimate-tutorial/composables/setup
 import { setupParticlesCursorAnimation } from '@/views/three-js-ultimate-tutorial/composables/setupParticlesCursorAnimation.ts'
 import { setupParticlesMorphing } from '@/views/three-js-ultimate-tutorial/composables/setupParticlesMorphing.ts'
 import {
-  setupGpgpuFlowFieldParticles,
-} from '@/views/three-js-ultimate-tutorial/composables/setupGpgpuFlowFieldParticles.ts'
+  setupGpgpuFlowFieldParticlesPhaseOne,
+} from '@/views/three-js-ultimate-tutorial/composables/gpgpu-flow-field-particles/setupGpgpuFlowFieldParticlesPhaseOne.ts'
+import {
+  setupGpgpuFlowFieldParticlesPhaseTwo,
+} from '@/views/three-js-ultimate-tutorial/composables/gpgpu-flow-field-particles/setupGpgpuFlowFieldParticlesPhaseTwo.ts'
+import {
+  setupGpgpuFlowFieldParticlesPhaseThree,
+} from '@/views/three-js-ultimate-tutorial/composables/gpgpu-flow-field-particles/setupGpgpuFlowFieldParticlesPhaseThree.ts'
+import {
+  setupGpgpuFlowFieldParticlesPhaseOneTwo,
+} from '@/views/three-js-ultimate-tutorial/composables/gpgpu-flow-field-particles/test/setupGpgpuFlowFieldParticlesPhaseOneTwo.ts'
+import {
+  setupGpgpuFlowFieldParticlesPhaseEnd,
+} from '@/views/three-js-ultimate-tutorial/composables/gpgpu-flow-field-particles/test/setupGpgpuFlowFieldParticlesPhaseEnd.ts'
 import {
   useScenePicking,
   type ScenePickHit,
@@ -331,7 +343,11 @@ onMounted(async () => {
   // } | null
   // disposeParticlesMorphing = particlesMorphingApi?.dispose
 
-  const gpgpuFlowFieldParticlesApi = (await setupGpgpuFlowFieldParticles({
+  // const gpgpuFlowFieldParticlesApi = (await setupGpgpuFlowFieldParticlesPhaseOne({
+  // const gpgpuFlowFieldParticlesApi = (await setupGpgpuFlowFieldParticlesPhaseTwo({
+  // const gpgpuFlowFieldParticlesApi = (await setupGpgpuFlowFieldParticlesPhaseThree({
+  // const gpgpuFlowFieldParticlesApi = (await setupGpgpuFlowFieldParticlesPhaseOneTwo({
+  const gpgpuFlowFieldParticlesApi = (await setupGpgpuFlowFieldParticlesPhaseEnd({
     scene,
     camera,
     renderer,
