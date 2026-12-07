@@ -287,32 +287,42 @@ export async function setupGpgpuFlowFieldParticlesPhaseEnd(
       If(life.greaterThanEqual(1),()=>{
         life.assign(life.mod(1))
         positionFromLocal.assign(basePosition)
-      }).Else(()=>{
+      }).Else(()=>{ //去掉 Else 后，死的那一帧变成：位置拉回 base → 立刻再加一段 flow → life 再 +dt，没有显示出base形状
         const dt = min(deltaTime, float(1 / 30)) //写在外面一样性能
 
-        const windStrength = float(0.5)
+        const windStrength = float(0.3)
         const windFrequency = float(0.2)
 
         const flowStrength=mx_noise_float(basePosition).smoothstep(0,0.7)
 
+        // windFrequency 小 → 同一面积里变化更一致，变化越缓且趋同变换
+        // windFrequency 大 → 同一面积里彼此差得更多，变换频率越快
         // const flow=mx_noise_vec3(
         //   positionFromLocal.mul(windFrequency).add(time.mul(0.1))
         // ).mul(windStrength)
         //   .mul(flowStrength)
 
-        const flow=vec3(
-          mx_noise_float(
-            positionFromLocal.mul(windFrequency).add(1,time.mul(0.2))
-          ),
-          mx_noise_float(
-            positionFromLocal.mul(windFrequency).add(2,time.mul(0.2))
-          ),
-          mx_noise_float(
-            positionFromLocal.mul(windFrequency).add(3,time.mul(0.2))
-          ),
-        )
+        //流场方向
+        const flowDir=mx_noise_vec3(
+          positionFromLocal.mul(windFrequency).add(time.mul(0.1))
+        ).normalize()
+        const flow=flowDir
           .mul(windStrength)
           .mul(flowStrength)
+
+        // const flow=vec3( //add(1/2/3)的目的是三个噪声分量值都不一样
+        //   mx_noise_float(
+        //     positionFromLocal.mul(windFrequency).add(1).add(time.mul(0.2))
+        //   ),
+        //   mx_noise_float(
+        //     positionFromLocal.mul(windFrequency).add(2).add(time.mul(0.2))
+        //   ),
+        //   mx_noise_float(
+        //     positionFromLocal.mul(windFrequency).add(3).add(time.mul(0.2))
+        //   ),
+        // )
+        //   .mul(windStrength)
+        //   .mul(flowStrength)
 
         //	       mx_noise_vec3(p)	    三轴 mx_noise_float + 偏移
         // 采样     1 次向量噪声           3 次标量噪声
