@@ -34,6 +34,10 @@ import {
   setupGpgpuFlowFieldParticlesPhaseEnd,
 } from '@/views/three-js-ultimate-tutorial/composables/gpgpu-flow-field-particles/test/setupGpgpuFlowFieldParticlesPhaseEnd.ts'
 import {
+  setupWobblySphere,
+} from '@/views/three-js-ultimate-tutorial/composables/setupWobblySphere.ts'
+
+import {
   useScenePicking,
   type ScenePickHit,
 } from '@/views/webgpu-tsl/composables/useScenePicking.ts'
@@ -84,6 +88,7 @@ let disposeEarth: (() => void) | undefined
 let disposeParticlesCursorAnimation: (() => void) | undefined
 let disposeParticlesMorphing: (() => void) | undefined
 let disposeGpgpuFlowFieldParticles: (() => void) | undefined
+let disposeWobblySphere: (() => void) | undefined
 
 onMounted(async () => {
   await initScene()
@@ -347,7 +352,23 @@ onMounted(async () => {
   // const gpgpuFlowFieldParticlesApi = (await setupGpgpuFlowFieldParticlesPhaseTwo({
   // const gpgpuFlowFieldParticlesApi = (await setupGpgpuFlowFieldParticlesPhaseThree({
   // const gpgpuFlowFieldParticlesApi = (await setupGpgpuFlowFieldParticlesPhaseOneTwo({
-  const gpgpuFlowFieldParticlesApi = (await setupGpgpuFlowFieldParticlesPhaseEnd({
+  // const gpgpuFlowFieldParticlesApi = (await setupGpgpuFlowFieldParticlesPhaseEnd({
+  //   scene,
+  //   camera,
+  //   renderer,
+  //   controls,
+  //   setFrameRender,
+  //   registerObject,
+  //   unregisterObject,
+  //   setPickingBlocked: setBlocked,
+  //   onBeforeRender,
+  // })) as {
+  //   dispose: () => void
+  //   addFireworks: (hit: ScenePickHit) => void
+  // } | null
+  // disposeGpgpuFlowFieldParticles = gpgpuFlowFieldParticlesApi?.dispose
+
+  const wobblySphereApi = (await setupWobblySphere({
     scene,
     camera,
     renderer,
@@ -361,7 +382,7 @@ onMounted(async () => {
     dispose: () => void
     addFireworks: (hit: ScenePickHit) => void
   } | null
-  disposeGpgpuFlowFieldParticles = gpgpuFlowFieldParticlesApi?.dispose
+  disposeWobblySphere = wobblySphereApi?.dispose
 
   bindPicking()
 })
@@ -404,6 +425,8 @@ onUnmounted(() => {
   disposeParticlesMorphing = undefined
   disposeGpgpuFlowFieldParticles?.()
   disposeGpgpuFlowFieldParticles = undefined
+  disposeWobblySphere?.()
+  disposeWobblySphere = undefined
 })
 </script>
 

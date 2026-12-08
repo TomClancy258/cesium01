@@ -104,15 +104,6 @@ export async function setupGpgpuFlowFieldParticlesPhaseEnd(
     return loader
   }
 
-  /** 老师 baseGeometry：只取几何数据，不把实体 mesh 留在场景里 */
-  const baseGeometry: {
-    instance: THREE.BufferGeometry | null
-    count: number
-  } = {
-    instance: null,
-    count: 0,
-  }
-
   let modelScene: THREE.Group | THREE.Object3D | null = null
 
   interface Base {
@@ -141,7 +132,6 @@ export async function setupGpgpuFlowFieldParticlesPhaseEnd(
     },
   }
 
-  let ship: THREE.Mesh | null = null
   const loadModel = async (): Promise<void> => {
     const loader = createGltfLoader()
     const gltf = await loader.loadAsync('model/ship/oil-tanker-dilapidation.glb')
@@ -149,8 +139,8 @@ export async function setupGpgpuFlowFieldParticlesPhaseEnd(
     // const robotGltf = await loader.loadAsync('model/others/robot.glb')
 
     gltf.scene.name = 'oil-tanker'
-    modelScene = gltf.scene
-    ship = modelScene.children[0]
+    // const ship:THREE.Mesh = gltf.scene.children[0] as THREE.Mesh
+    const ship = gltf.scene.children[0] as THREE.Mesh //better
 
     const attributes = ship.geometry.attributes
     const count = attributes.position.count
@@ -158,6 +148,7 @@ export async function setupGpgpuFlowFieldParticlesPhaseEnd(
     const colorArray = attributes.color.array
 
     createParticles(count, positionArray, colorArray)
+    disposeObject3D(gltf.scene)
   }
 
   let updateParticlesCompute: ReturnType<ReturnType<typeof Fn>['compute']> | null = null
@@ -339,6 +330,10 @@ export async function setupGpgpuFlowFieldParticlesPhaseEnd(
 
         //只有flow时，帧率越快，下面执行的越多，粒子位移就越快
         //所以加上deltaTime进行限制，但是如果离屏时间太久，返回该页面时deltaTime会过大，所以加上min限制
+
+        //flow是位移（大小+方向），time和方向有关，且和大小无关。
+        // 当位移大小和time无关时（帧数越大累加越快），所以必须在位移上乘dt
+        //即位移大小必须和time有关，才不用*dt
         positionFromLocal.addAssign(flow.mul(dt))
         life.addAssign(dt.mul(0.1))
       })
@@ -431,15 +426,16 @@ export async function setupGpgpuFlowFieldParticlesPhaseEnd(
       modelScene = null
     }
 
-    baseGeometry.instance?.dispose()
-    baseGeometry.instance = null
+    particles.base.positions?.dispose()
+    particles.base.positions = null
+
+    particles.lives?.dispose()
+    particles.lives = null
+
+    updateParticlesCompute = null
 
     particles.positions?.dispose()
-    particles.sizes?.dispose()
-    particles.colors?.dispose()
     particles.positions = null
-    particles.sizes = null
-    particles.colors = null
 
     if (particles.mesh) {
       ;(particles.mesh.material as THREE.Material)?.dispose()
