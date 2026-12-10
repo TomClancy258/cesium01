@@ -190,6 +190,7 @@ export async function setupProceduralTerrain(
     const vElevationNormal=varying(vec3(0,0,0))
     // const vPositionY=varying(float(0))
     const vPosition=varying(vec3(0,0,0))
+    const vUpDot=varying(float(0))
 
     material.positionNode=Fn(()=>{
       const positionFromLocal=positionLocal.toVar()
@@ -210,6 +211,10 @@ export async function setupProceduralTerrain(
       vPosition.assign(positionFromLocal)
       // vPositionY.assign(positionFromLocal.y)
       //positionFromLocal.y.assign(xxx)          // 只改本地副本，varying 仍是旧值
+
+      //dot 很便宜，但片元次数可以是顶点的几十倍以上，所以同款廉价运算放顶点更划算。
+      //片元要插值计算
+      vUpDot.assign(vElevationNormal.dot(vec3(0,1,0)))
       return positionFromLocal
     })()
 
@@ -225,23 +230,34 @@ export async function setupProceduralTerrain(
       const snowColor=color('#ffffff')
       const rockColor=color('#bfbd8d')
 
-      const aa=max(fwidth(vPosition.y),0.002)
+      const altitudeAA=max(fwidth(vPosition.y),0.002)
 
       const water=vPosition.y.smoothstep(-1,-0.1)
       //别用color当变量名
       const finalColor=water.mix(deepWaterColor,surfaceWaterColor)
 
       const sandStart=float(-0.1)
-      const sand=vPosition.y.smoothstep(sandStart.sub(aa),sandStart.add(aa))
+      const sand=vPosition.y.smoothstep(sandStart.sub(altitudeAA),sandStart.add(altitudeAA))
       finalColor.assign(sand.mix(finalColor,sandColor))
 
       const grassStart=float(0)
-      const grass=vPosition.y.smoothstep(grassStart.sub(aa),grassStart.add(aa))
+      const grass=vPosition.y.smoothstep(grassStart.sub(altitudeAA),grassStart.add(altitudeAA))
       finalColor.assign(grass.mix(finalColor,grassColor))
+
+      //	     Grass	        Rock（课）
+      //依据    主要看[高度 y]   [坡度]：vUpDot = dot(normal, up)，即矮的山坡度高的话也会有岩石，类似于polygon，法线从斜坡最陡的地方（垂直于y轴）开始逐渐平行于y轴，则vUpDot越来越大（接近1）
+      //观感    某海拔以上铺草    陡坡露石头，平地仍是草/雪
+      const slopPolygonOuter=float(0.8) //坡度为基准
+      // const slopStart=grassStart //海拔即position.y为基准
+      const slopAA=max(fwidth(vUpDot),0.002)
+      // const rock=step(vUpDot,slopEnd) //坡度<0.8的斜坡显示岩石，水里、草的斜坡上都会有，硬切
+      const rock=vUpDot.smoothstep(slopPolygonOuter.sub(slopAA),slopPolygonOuter.add(slopAA)).oneMinus()
+      rock.mulAssign(grass) //草的start下面的坡度<0.8的斜坡不显示岩石
+      finalColor.assign(rock.mix(finalColor,rockColor))
 
       const snowStart=float(0.45)
       snowStart.addAssign(mx_noise_float(vPosition.xz.mul(15)).mul(0.1))
-      const snow=vPosition.y.smoothstep(snowStart.sub(aa),snowStart.add(aa))
+      const snow=vPosition.y.smoothstep(snowStart.sub(altitudeAA),snowStart.add(altitudeAA))
       finalColor.assign(snow.mix(finalColor,snowColor))
 
       return finalColor
@@ -268,10 +284,28 @@ export async function setupProceduralTerrain(
     root.add(board)
   }
 
+  const createWater=()=>{
+    const water = new THREE.Mesh(
+      new THREE.PlaneGeometry(10, 10, 1, 1),
+      new THREE.MeshPhysicalMaterial({
+        //MeshPhysicalMaterial 的透射：光穿过表面（玻璃/清水）。
+        //transmission
+        // 0            不透，普通实心
+        // 1            全透射，能透过看见后面（再加 roughness、环境/场景才像水）
+        transmission: 1,
+        roughness: 0.3
+      })
+    )
+    water.rotation.x = - Math.PI * 0.5
+    water.position.y = - 0.1
+    root.add(water)
+  }
+
   try {
     // await loadModel()
     createPlane()
     createBoard()
+    createWater()
   } catch (error) {
     console.error('[setupProceduralTerrain]', error)
   }
