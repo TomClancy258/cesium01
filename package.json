@@ -33,6 +33,7 @@
     "pinia": "^3.0.4",
     "stats.js": "^0.17.0",
     "three": "^0.185.1",
+    "three-bvh-csg": "^0.0.19",
     "tweakpane": "^4.0.5",
     "vue": "^3.5.26",
     "vue-router": "^4.6.4"

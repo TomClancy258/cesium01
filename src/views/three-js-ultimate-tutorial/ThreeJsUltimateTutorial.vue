@@ -36,6 +36,12 @@ import {
 import {
   setupWobblySphere,
 } from '@/views/three-js-ultimate-tutorial/composables/setupWobblySphere.ts'
+import {
+  setupSlicedModel,
+} from '@/views/three-js-ultimate-tutorial/composables/setupSlicedModel.ts'
+import {
+  setupProceduralTerrain,
+} from '@/views/three-js-ultimate-tutorial/composables/setupProceduralTerrain.ts'
 
 import {
   useScenePicking,
@@ -89,6 +95,8 @@ let disposeParticlesCursorAnimation: (() => void) | undefined
 let disposeParticlesMorphing: (() => void) | undefined
 let disposeGpgpuFlowFieldParticles: (() => void) | undefined
 let disposeWobblySphere: (() => void) | undefined
+let disposeSlicedModel: (() => void) | undefined
+let disposeProceduralTerrain: (() => void) | undefined
 
 onMounted(async () => {
   await initScene()
@@ -368,7 +376,39 @@ onMounted(async () => {
   // } | null
   // disposeGpgpuFlowFieldParticles = gpgpuFlowFieldParticlesApi?.dispose
 
-  const wobblySphereApi = (await setupWobblySphere({
+  // const wobblySphereApi = (await setupWobblySphere({
+  //   scene,
+  //   camera,
+  //   renderer,
+  //   controls,
+  //   setFrameRender,
+  //   registerObject,
+  //   unregisterObject,
+  //   setPickingBlocked: setBlocked,
+  //   onBeforeRender,
+  // })) as {
+  //   dispose: () => void
+  //   addFireworks: (hit: ScenePickHit) => void
+  // } | null
+  // disposeWobblySphere = wobblySphereApi?.dispose
+
+  // const slicedModelApi = (await setupSlicedModel({
+  //   scene,
+  //   camera,
+  //   renderer,
+  //   controls,
+  //   setFrameRender,
+  //   registerObject,
+  //   unregisterObject,
+  //   setPickingBlocked: setBlocked,
+  //   onBeforeRender,
+  // })) as {
+  //   dispose: () => void
+  //   addFireworks: (hit: ScenePickHit) => void
+  // } | null
+  // disposeSlicedModel = slicedModelApi?.dispose
+
+  const proceduralTerrainApi = (await setupProceduralTerrain({
     scene,
     camera,
     renderer,
@@ -382,7 +422,7 @@ onMounted(async () => {
     dispose: () => void
     addFireworks: (hit: ScenePickHit) => void
   } | null
-  disposeWobblySphere = wobblySphereApi?.dispose
+  disposeProceduralTerrain = proceduralTerrainApi?.dispose
 
   bindPicking()
 })
@@ -427,6 +467,10 @@ onUnmounted(() => {
   disposeGpgpuFlowFieldParticles = undefined
   disposeWobblySphere?.()
   disposeWobblySphere = undefined
+  disposeSlicedModel?.()
+  disposeSlicedModel = undefined
+  disposeProceduralTerrain?.()
+  disposeProceduralTerrain = undefined
 })
 </script>
 

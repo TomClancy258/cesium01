@@ -190,6 +190,8 @@ export async function setupWobblySphere(
       warpedPosition.addAssign(bigWobble)
       //positionFromLocal.addAssign(bigWobble)//会直接修改传过来的实参
 
+     //这就是同一种手法：domain warp（域扭曲）——先用噪声拧采样坐标，再用拧过的坐标去采真正的高度/位移。
+
       const smallWobbleFrequency=float(1.5)
       const smallWobbleStrength=float(0.4)
       const smallWobbleSpeed=float(0.3)
@@ -198,6 +200,8 @@ export async function setupWobblySphere(
           .mul(smallWobbleFrequency)
           .add(time.mul(smallWobbleSpeed))
       ).mul(smallWobbleStrength)
+
+
 
       return smallWobble
     })

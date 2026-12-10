@@ -5,7 +5,10 @@ import { useThrottleFn } from '@vueuse/core'
 import { onUnmounted, ref, shallowRef } from 'vue'
 
 /** 与 scene 初始底色一致，天空盒加载前 / resize 清屏时不透出页面白底 */
+//不会作用在实体上
 const SCENE_CLEAR_COLOR = 0x0b1220
+// const SCENE_CLEAR_COLOR = 'red'
+// const SCENE_CLEAR_COLOR = '#ffffff'
 
 /** public/textures/cloud_sunset：CubeTexture 顺序 px, nx, py, ny, pz, nz */
 // const CLOUD_SUNSET_CUBE_URLS = [
@@ -168,25 +171,25 @@ export function useThreeScene() {
     threeScene.background = new THREE.Color(SCENE_CLEAR_COLOR)
     scene.value = threeScene
 
-    // new THREE.CubeTextureLoader().load(
-    //   [...CLOUD_SUNSET_CUBE_URLS],
-    //   (cubeTexture) => {
-    //     if (scene.value !== threeScene) {
-    //       cubeTexture.dispose()
-    //       return
-    //     }
-    //     cubeTexture.colorSpace = THREE.SRGBColorSpace
-    //     skyCubeTexture?.dispose()
-    //     skyCubeTexture = cubeTexture
-    //     threeScene.background = cubeTexture
-    //     //MeshStandardMaterial / 节点材质用它做 IBL 反射、环境光贡献（金属、光滑表面会「映」出这张立方体贴图）
-    //     threeScene.environment = cubeTexture
-    //   },
-    //   undefined,
-    //   (error) => {
-    //     console.error('[useThreeScene] failed to load skybox', CLOUD_SUNSET_CUBE_URLS, error)
-    //   },
-    // )
+    new THREE.CubeTextureLoader().load(
+      [...CLOUD_SUNSET_CUBE_URLS],
+      (cubeTexture) => {
+        if (scene.value !== threeScene) {
+          cubeTexture.dispose()
+          return
+        }
+        cubeTexture.colorSpace = THREE.SRGBColorSpace
+        skyCubeTexture?.dispose()
+        skyCubeTexture = cubeTexture
+        threeScene.background = cubeTexture
+        //Standard/Physical的Material / 反射 + 环境漫反，可用 envMapIntensity 调
+        threeScene.environment = cubeTexture
+      },
+      undefined,
+      (error) => {
+        console.error('[useThreeScene] failed to load skybox', CLOUD_SUNSET_CUBE_URLS, error)
+      },
+    )
     //参数三:camera.near,参数四:camera.far
     const threeCamera = new THREE.PerspectiveCamera(45, width / height, 0.1, 2000)
     // threeCamera.position.set(5, 5, 10)
@@ -194,7 +197,8 @@ export function useThreeScene() {
 
     // threeCamera.position.set(5, 4, 5)
     // threeCamera.lookAt(0, 1, 0)
-    threeCamera.position.set(1, 2, 10)
+    // threeCamera.position.set(1, 2, 10)
+    threeCamera.position.set(1, 5, 10)
     threeCamera.lookAt(1, 2, 0)
 
     // threeCamera.position.set(3, 5, 3)
@@ -254,7 +258,8 @@ export function useThreeScene() {
     const ambientLight = new THREE.AmbientLight(0x00aaff, 1.65)
     const directionalLight = new THREE.DirectionalLight(0xffffff, 2)
     directionalLight.castShadow = true
-    directionalLight.position.set(2, 1.1, -1.75).normalize().multiplyScalar(10)
+    // directionalLight.position.set(2, 1.1, -1.75).normalize().multiplyScalar(10)
+    directionalLight.position.set(2, 1.1, 2).normalize().multiplyScalar(10)
     directionalLight.shadow.camera.top = 10
     directionalLight.shadow.camera.right = 10
     directionalLight.shadow.camera.bottom = -10
