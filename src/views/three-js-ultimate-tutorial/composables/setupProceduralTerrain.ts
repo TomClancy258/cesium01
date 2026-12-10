@@ -161,11 +161,15 @@ export async function setupProceduralTerrain(
     plane.lookAt(new THREE.Vector3(0, 0, 0))
     root.add(plane)
 
+    const terrainSpeed=time.mul(0.1)
+
     const getElevation=Fn(([position=vec2(0,0)])=>{
       const warpedPosition=position.toVar()
       const warpFrequency=float(0.5)
       const warpStrength=float(0.3)
+      warpedPosition.addAssign(terrainSpeed)//===不在warpedPosition上加，在每个mx_noise_float的warpedPosition.add(terrainSpeed).mul(warpFrequency)
       const warp=mx_noise_float(warpedPosition.mul(warpFrequency)).mul(warpStrength)
+      // const warp=mx_noise_float(vec3(warpedPosition.mul(warpFrequency),terrainSpeed)).mul(warpStrength)
       warpedPosition.addAssign(warp)
 
       //这就是同一种手法：domain warp（域扭曲）——先用噪声拧采样坐标，再用拧过的坐标去采真正的高度/位移。
@@ -174,6 +178,16 @@ export async function setupProceduralTerrain(
       const elevation=mx_noise_float(warpedPosition.mul(elevationFrequency)).div(2)
       elevation.addAssign(mx_noise_float(warpedPosition.mul(elevationFrequency.mul(2))).div(4))
       elevation.addAssign(mx_noise_float(warpedPosition.mul(elevationFrequency.mul(4))).div(8))
+
+      // const elevation=mx_noise_float(vec3(warpedPosition.mul(elevationFrequency),terrainSpeed)).div(2)
+      // elevation.addAssign(mx_noise_float(vec3(warpedPosition.mul(elevationFrequency.mul(2)),terrainSpeed)).div(4))
+      // elevation.addAssign(mx_noise_float(vec3(warpedPosition.mul(elevationFrequency.mul(4)),terrainSpeed)).div(8))
+
+      //方法	                                    噪声输入	                观感
+      // 1 warpedPosition += s，再 noise(p·f)   (p+s)·f = p·f + s·f     整块地形平移（课）
+      // 2 noise(p·f + s)                       p·f + s                也在平移，但各 octave 滚速不跟 f 成比例
+      // 3 noise((p+s)·f)                       (p+s)·f = p·f + s·f    和 1 等价
+      // 4 noise(vec3(p·f, s))                  2D 位置 + 时间当第 3 轴   原地起伏/沸腾，不是横向滑
 
       const elevationStrength=float(5)
       const sign=elevation.sign()
@@ -208,6 +222,8 @@ export async function setupProceduralTerrain(
       //cross结果不一定是归一化向量
       const normalFromLocal=toA.cross(toB).normalize()
       vElevationNormal.assign(normalFromLocal)
+      //参数可改改为positionFromLocal.add(vec3(terrainSpeed,0,terrainSpeed))
+      //colorNode里的noise_float就不xz.add(terrainSpeed)，稍微更省性能
       vPosition.assign(positionFromLocal)
       // vPositionY.assign(positionFromLocal.y)
       //positionFromLocal.y.assign(xxx)          // 只改本地副本，varying 仍是旧值
@@ -256,7 +272,7 @@ export async function setupProceduralTerrain(
       finalColor.assign(rock.mix(finalColor,rockColor))
 
       const snowStart=float(0.45)
-      snowStart.addAssign(mx_noise_float(vPosition.xz.mul(15)).mul(0.1))
+      snowStart.addAssign(mx_noise_float(vPosition.xz.add(terrainSpeed).mul(15)).mul(0.1))
       const snow=vPosition.y.smoothstep(snowStart.sub(altitudeAA),snowStart.add(altitudeAA))
       finalColor.assign(snow.mix(finalColor,snowColor))
 
