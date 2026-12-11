@@ -211,7 +211,18 @@ export function useThreeScene() {
       alpha: false,
     })
     threeRenderer.setClearColor(SCENE_CLEAR_COLOR, 1)
-    //画布缓冲像素密度。手机 devicePixelRatio 可能是 3，封顶 2 避免分辨率过高太卡
+
+    //setPixelRatio：设置 Three 渲染器画布绘制缓冲相对页面上 CSS 尺寸的像素比。
+    // Math.min(devicePixelRatio, 2)：尽量跟屏幕走，最高不超过 2。
+
+    //devicePixelRatio（DPR） 是啥:若dpr=2，则一个css像素边长对应2个物理像素(单边的像素个数)，面积上是2*2=4个物理像素
+    // 物理像素 / CSS 像素的比=DPR=实际渲染缓冲（1600*1200）/画布尺寸（800*600）=4。
+    // 例如逻辑画布 800×600：
+    //
+    // DPR	实际渲染缓冲
+    // 1    800×600
+    // 2    1600×1200（约 4 倍 片元）
+    // 3    2400×1800（约 9 倍 片元）
     threeRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     //渲染缓冲宽高（CSS 像素）。第三个参数 false：
     // 不改 canvas 的 inline 样式宽高，

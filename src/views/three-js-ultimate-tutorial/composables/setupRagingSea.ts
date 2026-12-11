@@ -227,6 +227,11 @@ export async function setupRagingSea(
         ({ iX }) => {
           elevation.subAssign(
             abs(
+              //海面波纹在表面上滑、平移过去，沿[-x,-z]斜方向平移感更强，参数是三维且第三个参数就是speed/time
+              // mx_noise_float(
+              //     position.xz.add(time.mul(ragingSea.options.smallWave.uSpeed)).mul(ragingSea.options.smallWave.uFrequency, iX),
+              // )
+                //海面随时间【原地演变】，参数是二维的
               mx_noise_float(
                 vec3(
                   position.xz.mul(ragingSea.options.smallWave.uFrequency, iX),

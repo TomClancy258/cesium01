@@ -222,8 +222,11 @@ export async function setupWobblySphere(
       //表面	                        邻点怎么偏
       //球 / 任意弯曲网格（沿法线挤）   tangentLocal / bitangentLocal （上面）
       //平面高度场（海面只改 y）        固定轴 +X、-Z 就行 （下面）
-      // positionA.assign(positionLocal.toVar().add(vec3(shift, 0, 0)))
-      // positionB.assign(positionLocal.toVar().add(vec3(0, 0, shift.negate())))
+
+      //总结：轴统一 + 底面是平的参数域 → 固定 vec3；方向因点而异（或底面弯）→ tangent。
+
+      // positionA.assign(positionLocal.add(vec3(shift, 0, 0)))
+      // positionB.assign(positionLocal.add(vec3(0, 0, shift.negate())))
 
       const wobble=getWobble(positionFromLocal).mul(normalLocalDir)
 

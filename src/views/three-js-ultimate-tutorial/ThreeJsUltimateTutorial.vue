@@ -42,14 +42,26 @@ import {
 import {
   setupProceduralTerrain,
 } from '@/views/three-js-ultimate-tutorial/composables/setupProceduralTerrain.ts'
+import {
+  setupPostProcessing,
+} from '@/views/three-js-ultimate-tutorial/composables/setupPostProcessing.ts'
 
 import {
   useScenePicking,
   type ScenePickHit,
 } from '@/views/webgpu-tsl/composables/useScenePicking.ts'
 
-const { containerRef, scene, camera, renderer, controls, setFrameRender, initScene, onBeforeRender } =
-  useThreeScene()
+const {
+  containerRef,
+  scene,
+  camera,
+  renderer,
+  controls,
+  setFrameRender,
+  initScene,
+  onBeforeRender,
+  onResize,
+} = useThreeScene()
 
 let addImpact: ((hit: ScenePickHit) => void) | undefined
 let updateSphereParticles: ((hit: ScenePickHit) => void) | undefined
@@ -97,6 +109,7 @@ let disposeGpgpuFlowFieldParticles: (() => void) | undefined
 let disposeWobblySphere: (() => void) | undefined
 let disposeSlicedModel: (() => void) | undefined
 let disposeProceduralTerrain: (() => void) | undefined
+let disposePostProcessing: (() => void) | undefined
 
 onMounted(async () => {
   await initScene()
@@ -408,21 +421,37 @@ onMounted(async () => {
   // } | null
   // disposeSlicedModel = slicedModelApi?.dispose
 
-  const proceduralTerrainApi = (await setupProceduralTerrain({
+  // const proceduralTerrainApi = (await setupProceduralTerrain({
+  //   scene,
+  //   camera,
+  //   renderer,
+  //   controls,
+  //   setFrameRender,
+  //   registerObject,
+  //   unregisterObject,
+  //   setPickingBlocked: setBlocked,
+  //   onBeforeRender,
+  // })) as {
+  //   dispose: () => void
+  //   addFireworks: (hit: ScenePickHit) => void
+  // } | null
+  // disposeProceduralTerrain = proceduralTerrainApi?.dispose
+
+  const postProcessingApi = (await setupPostProcessing({
     scene,
     camera,
     renderer,
     controls,
     setFrameRender,
+    onResize,
     registerObject,
     unregisterObject,
     setPickingBlocked: setBlocked,
     onBeforeRender,
   })) as {
     dispose: () => void
-    addFireworks: (hit: ScenePickHit) => void
   } | null
-  disposeProceduralTerrain = proceduralTerrainApi?.dispose
+  disposePostProcessing = postProcessingApi?.dispose
 
   bindPicking()
 })
@@ -471,6 +500,8 @@ onUnmounted(() => {
   disposeSlicedModel = undefined
   disposeProceduralTerrain?.()
   disposeProceduralTerrain = undefined
+  disposePostProcessing?.()
+  disposePostProcessing = undefined
 })
 </script>
 

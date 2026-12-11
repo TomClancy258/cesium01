@@ -137,9 +137,11 @@ export async function setupProceduralTerrain(
   }
 
   const createPlane = () => {
-    const geometry=new THREE.PlaneGeometry(10, 10, 512,512)
-    geometry.deleteAttribute('uv')
-    geometry.deleteAttribute('normal')
+    let geometry=new THREE.PlaneGeometry(10, 10, 512,512)
+    // geometry.deleteAttribute('uv')
+    // geometry.deleteAttribute('normal')
+    geometry = mergeVertices(geometry)
+    geometry.computeTangents()
     geometry.rotateX(- Math.PI * 0.5)
 
     const material=new THREE.MeshStandardNodeMaterial({
@@ -213,8 +215,12 @@ export async function setupProceduralTerrain(
 
       const shift=float(0.01)
       //下面positionFromLocal已经有高度y了，相当于positionA/B多的y加了前者的y
-      const positionA=positionLocal.add(vec3(shift,0,0)).toVar()
-      const positionB=positionLocal.add(vec3(0,0,shift.negate())).toVar()
+      // const positionA=positionLocal.add(vec3(shift,0,0)).toVar()
+      // const positionB=positionLocal.add(vec3(0,0,shift.negate())).toVar()
+
+      //tangentLocal是指向x轴正方向,bitangentLocal是指向z轴负方向
+      const positionA=positionLocal.add(tangentLocal.mul(shift)).toVar()
+      const positionB=positionLocal.add(bitangentLocal.mul(shift)).toVar()
       positionA.y.addAssign(getElevation(positionA.xz))
       positionB.y.addAssign(getElevation(positionB.xz))
       const toA=positionA.sub(positionFromLocal).normalize()
