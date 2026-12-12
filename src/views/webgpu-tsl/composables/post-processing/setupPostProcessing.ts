@@ -61,7 +61,7 @@ export async function setupPostProcessing(
 ): Promise<{ dispose: () => void } | null> {
   const { scene, camera, renderer, setFrameRender } = options
   if (!scene.value || !camera.value || !renderer.value) {
-    console.error('[setupPostProcessing] scene/camera/renderer is not ready')
+    console.error('[setupPostProcessing01] scene/camera/renderer is not ready')
     return null
   }
 

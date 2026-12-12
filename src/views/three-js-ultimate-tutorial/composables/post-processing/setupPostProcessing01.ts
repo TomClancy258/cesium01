@@ -8,7 +8,10 @@ import { dotScreen } from 'three/addons/tsl/display/DotScreenNode.js'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 import type { ShallowRef } from 'vue'
 import { Pane } from 'tweakpane'
-import { pass, renderOutput, uniform, float, vec3 } from 'three/tsl'
+import {
+  pass, renderOutput, uniform, float, vec3, vec2,
+  texture, uv, convertToTexture, Fn, time, normalize, clamp, dot,
+} from 'three/tsl'
 
 type BeforeRenderHandle = (fn: () => void) => () => void
 type ResizeHandle = (fn: (width: number, height: number) => void) => () => void
@@ -35,12 +38,12 @@ const HELMET_MODEL_URL = 'model/others/DamagedHelmet/glTF/DamagedHelmet.gltf'
  * - setFrameRender 接管最终绘制（避免再被 renderer.render 盖掉）
  * - resize：RenderPipeline 跟随 renderer.setSize；onResize 可扩展
  */
-export async function setupPostProcessing(
+export async function setupPostProcessing01(
   options: PostProcessingOptions,
 ): Promise<{ dispose: () => void } | null> {
   const { scene, camera, renderer, setFrameRender, onResize } = options
   if (!scene.value || !camera.value || !renderer.value) {
-    console.error('[setupPostProcessing] scene/camera/renderer is not ready')
+    console.error('[setupPostProcessing01] scene/camera/renderer is not ready')
     return null
   }
 
@@ -60,6 +63,13 @@ export async function setupPostProcessing(
     const loader = new GLTFLoader()
     loader.setDRACOLoader(dracoLoader)
     return loader
+  }
+
+  let interfaceNormalMap: THREE.Texture | null = null
+  const getInterfaceNormalMap=async ()=>{
+    interfaceNormalMap = await new THREE.TextureLoader().loadAsync(
+      '/textures/floor/interfaceNormalMap.png',
+    )
   }
 
   /** 没有头盔模型时仍能看 bloom / tint */
@@ -84,7 +94,7 @@ export async function setupPostProcessing(
       const gltf = await loader.loadAsync(HELMET_MODEL_URL)
       gltf.scene.name = 'DamagedHelmet'
       gltf.scene.scale.set(2, 2, 2)
-      gltf.scene.rotation.y = Math.PI * 0.5
+      // gltf.scene.rotation.y = Math.PI * 0.5
       gltf.scene.position.set(1, 2, 0)
       gltf.scene.traverse((child) => {
         if (!(child instanceof THREE.Mesh)) return
@@ -101,7 +111,7 @@ export async function setupPostProcessing(
       root.add(modelScene)
       return true
     } catch (error) {
-      console.warn('[setupPostProcessing] DamagedHelmet missing, using torusKnot', error)
+      console.warn('[setupPostProcessing01] DamagedHelmet missing, using torusKnot', error)
       return false
     }
   }
@@ -122,10 +132,17 @@ export async function setupPostProcessing(
   const createPipeline = (): void => {
     if (!scene.value || !camera.value || !renderer.value) return
 
+// Effect composer 效果管线
+    //类似于const effectComposer = new EffectComposer(renderer, renderTarget)
     renderPipeline = new THREE.RenderPipeline(renderer.value)
+    //关掉管线末尾自动做的 tone mapping + 颜色空间转换（默认 true 会在最后偷偷套一层 renderOutput）。
+    //默认true，需要转换之后再跑fxaa抗锯齿、某些依赖显示色域的效果，则置为false且renderOutput(outputNode)
+    //renderOutput(outputNode)+outputColorTransform = false 必须同时出现，解决颜色暗，且转为srgb
     renderPipeline.outputColorTransform = false
 
+// Render pass
     const scenePass = pass(scene.value, camera.value)
+    //把场景scene渲染成一张图，outputNode 是这张图的纹理节点
     let outputNode = scenePass.getTextureNode('output')
 
     // Bloom ≈ UnrealBloomPass
@@ -133,22 +150,57 @@ export async function setupPostProcessing(
     bloomPass.threshold.value = 0.6
     bloomPass.strength.value = 0.3
     bloomPass.radius.value = 1
+    //uBloomMix = 0 时光晕为 0，等于没 bloom；1 就完整加上。
+    //在原有场景上加上bloom特效，即：原图 + 光晕 * 开关(0/1)
     outputNode = outputNode.add(bloomPass.mul(uBloomMix))
 
     // RGB Shift（mix 开关，避免每次重建管线）
+    //参数二amount：错位强度（通道分开多少）；参数三angle：错位方向角（弧度），0≈沿+X
     const rgbShiftPass = rgbShift(outputNode, 0.005, 0)
-    outputNode = outputNode.mul(float(1).sub(uRgbShiftMix)).add(rgbShiftPass.mul(uRgbShiftMix))
+    //outputNode.mul 是整图替换型效果
+    outputNode = outputNode
+      .mul(float(1).sub(uRgbShiftMix)) //原图 * (1 - t)
+      .add(rgbShiftPass.mul(uRgbShiftMix)) // 效果 * t
+    // mix=0 → 只要原图；mi=1 → 只要效果
+    //当mix=1时，只要效果，outputNode=outputNode.mul(0).add(rgbShiftPass.mul(1))=rgbShiftPass
+    //当mix=0时，只要原图，outputNode=outputNode.mul(1).add(rgbShiftPass.mul(0))=outputNode
 
     // Dot Screen
     const dotScreenPass = dotScreen(outputNode)
     outputNode = outputNode.mul(float(1).sub(uDotScreenMix)).add(dotScreenPass.mul(uDotScreenMix))
 
+    // 效果	        合成	                                原因
+    // Bloom        原图 + 光晕*开关，【开启时=原图+特效】        附加层
+    // RGB / Dot    原图*(1-t) + 效果*t，【开启时=特效】        整图替换，用 t 开关
+
     // Tint ≈ TintShader：color.rgb += uTint
     outputNode = outputNode.add(uTint)
 
+
+    //自定义后期（用 TSL 节点写的全屏效果），不是把后面那些全换掉。
+    const sceneTex = convertToTexture(outputNode) // ≈ tDiffuse
+    const uStrength = uniform(float(0.1))
+
+    outputNode = Fn(() => {
+      const normalColor = texture(interfaceNormalMap, uv()).xyz.mul(2).sub(1)
+      const newUv = uv().add(normalColor.xy.mul(uStrength)) // 也可用 time 做动画
+      const finalColor = texture(sceneTex, newUv).toVar()
+      const lightDirection = normalize(vec3(-1, 1, 0))
+      const lightness = clamp(dot(normalColor, lightDirection), 0, 1)
+      finalColor.rgb.addAssign(lightness.mul(2))
+      //uv,左上角为 (0,0)，y 往下增大
+      // finalColor.assign(vec3(uv().y,uv().y,uv().y))
+      return finalColor
+    })()
+
+
     // Tone + FXAA（替代 GammaCorrectionPass / SMAA）
-    outputNode = renderOutput(outputNode)
-    outputNode = fxaa(outputNode)
+    outputNode = renderOutput(outputNode) //和上面的outputColorTransform=false一起替代 GammaCorrectionPass
+    outputNode = fxaa(outputNode) //和 renderOutput + outputColorTransform=false 无关
+    //threeRenderer.antialias=true 和 末尾fxaa 解决后期的抗锯齿就够了
+
+    //后期顺序：
+    //场景 → 各种效果 → renderOutput → fxaa → 出屏
 
     renderPipeline.outputNode = outputNode
 
@@ -160,6 +212,7 @@ export async function setupPostProcessing(
   const loaded = await loadModel()
   if (!loaded) createDemoMesh()
 
+  await getInterfaceNormalMap()
   createPipeline()
 
   const syncEffectMix = (): void => {
@@ -281,6 +334,11 @@ export async function setupPostProcessing(
     postPane = null
     paneContainer?.remove()
     paneContainer = null
+
+    //数现代 TS/前端项目更常见 ?. 一行 + 再置 null；
+    // 需要在同一分支里做多件事（dispose + 从场景移除 + 清引用）时再用 if。
+    interfaceNormalMap?.dispose()
+    interfaceNormalMap = null
   }
 
   return { dispose }

@@ -140,7 +140,10 @@ export async function setupProceduralTerrain(
     let geometry=new THREE.PlaneGeometry(10, 10, 512,512)
     // geometry.deleteAttribute('uv')
     // geometry.deleteAttribute('normal')
-    geometry = mergeVertices(geometry)
+
+    //把位置几乎重合的顶点焊成同一个 → 生成 index 【IcosahedronGeometry无index，所以它需要这一步】
+    // geometry = mergeVertices(geometry)
+    //要求：index + position + normal + uv，plane/sphere自带index，所以不写上面mergeVertices都行
     geometry.computeTangents()
     geometry.rotateX(- Math.PI * 0.5)
 

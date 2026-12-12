@@ -70,7 +70,7 @@ onMounted(async () => {
   //   await setupCoffeSmoke({ scene, camera, renderer, controls })
   // )?.dispose
   // disposePostProcessing = (
-  //   await setupPostProcessing({
+  //   await setupPostProcessing01({
   //     scene,
   //     camera,
   //     renderer,

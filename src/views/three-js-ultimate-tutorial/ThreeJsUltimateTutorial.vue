@@ -43,8 +43,8 @@ import {
   setupProceduralTerrain,
 } from '@/views/three-js-ultimate-tutorial/composables/setupProceduralTerrain.ts'
 import {
-  setupPostProcessing,
-} from '@/views/three-js-ultimate-tutorial/composables/setupPostProcessing.ts'
+  setupPostProcessing01,
+} from '@/views/three-js-ultimate-tutorial/composables/post-processing/setupPostProcessing01.ts'
 
 import {
   useScenePicking,
@@ -437,7 +437,7 @@ onMounted(async () => {
   // } | null
   // disposeProceduralTerrain = proceduralTerrainApi?.dispose
 
-  const postProcessingApi = (await setupPostProcessing({
+  const postProcessingApi = (await setupPostProcessing01({
     scene,
     camera,
     renderer,

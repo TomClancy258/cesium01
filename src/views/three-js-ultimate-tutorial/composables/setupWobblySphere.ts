@@ -223,8 +223,8 @@ export async function setupWobblySphere(
       //球 / 任意弯曲网格（沿法线挤）   tangentLocal / bitangentLocal （上面）
       //平面高度场（海面只改 y）        固定轴 +X、-Z 就行 （下面）
 
-      //总结：轴统一 + 底面是平的参数域 → 固定 vec3；方向因点而异（或底面弯）→ tangent。
-
+      //总结：轴统一 + 底面是平的参数域 → 固定 vec3；方向因点而异（或底面弯，即有点不处于同一平面）→ tangent。
+      //默认用 tangent；只有确定是共面高度场且懒得算切线时，再用固定 vec3。
       // positionA.assign(positionLocal.add(vec3(shift, 0, 0)))
       // positionB.assign(positionLocal.add(vec3(0, 0, shift.negate())))
 

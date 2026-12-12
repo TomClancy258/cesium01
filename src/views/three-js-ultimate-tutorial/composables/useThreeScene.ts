@@ -215,7 +215,7 @@ export function useThreeScene() {
     //setPixelRatio：设置 Three 渲染器画布绘制缓冲相对页面上 CSS 尺寸的像素比。
     // Math.min(devicePixelRatio, 2)：尽量跟屏幕走，最高不超过 2。
 
-    //devicePixelRatio（DPR） 是啥:若dpr=2，则一个css像素边长对应2个物理像素(单边的像素个数)，面积上是2*2=4个物理像素
+    //devicePixelRatio（DPR） 是啥:若dpr=2，则一个css像素(px)的边长对应2个物理像素(单边的像素个数)，面积上是2*2=4个物理像素
     // 物理像素 / CSS 像素的比=DPR=实际渲染缓冲（1600*1200）/画布尺寸（800*600）=4。
     // 例如逻辑画布 800×600：
     //
