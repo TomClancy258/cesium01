@@ -238,6 +238,9 @@ export function useThreeScene() {
     // setupToneMappingGui(threeRenderer)
     container.appendChild(threeRenderer.domElement)
 
+    // threeRenderer.inspector.profiler.toggleButton.style.top = '65px'   // 默认 15px + 顶栏
+    // threeRenderer.inspector.profiler.miniPanel.style.top = '110px'    // 默认 60px，一起挪
+
     await threeRenderer.init()
     console.log('[useThreeScene] backend', threeRenderer.backend)
 

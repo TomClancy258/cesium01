@@ -201,8 +201,6 @@ export async function setupWobblySphere(
           .add(time.mul(smallWobbleSpeed))
       ).mul(smallWobbleStrength)
 
-
-
       return smallWobble
     })
 

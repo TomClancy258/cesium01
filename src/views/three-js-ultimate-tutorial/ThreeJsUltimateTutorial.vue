@@ -45,6 +45,9 @@ import {
 import {
   setupPostProcessing01,
 } from '@/views/three-js-ultimate-tutorial/composables/post-processing/setupPostProcessing01.ts'
+import {
+  setupImportingAndOptimizingTheScene,
+} from '@/views/three-js-ultimate-tutorial/composables/setupImportingAndOptimizingTheScene.ts'
 
 import {
   useScenePicking,
@@ -110,6 +113,7 @@ let disposeWobblySphere: (() => void) | undefined
 let disposeSlicedModel: (() => void) | undefined
 let disposeProceduralTerrain: (() => void) | undefined
 let disposePostProcessing: (() => void) | undefined
+let disposeImportingAndOptimizingTheScene: (() => void) | undefined
 
 onMounted(async () => {
   await initScene()
@@ -437,7 +441,23 @@ onMounted(async () => {
   // } | null
   // disposeProceduralTerrain = proceduralTerrainApi?.dispose
 
-  const postProcessingApi = (await setupPostProcessing01({
+  // const postProcessingApi = (await setupPostProcessing01({
+  //   scene,
+  //   camera,
+  //   renderer,
+  //   controls,
+  //   setFrameRender,
+  //   onResize,
+  //   registerObject,
+  //   unregisterObject,
+  //   setPickingBlocked: setBlocked,
+  //   onBeforeRender,
+  // })) as {
+  //   dispose: () => void
+  // } | null
+  // disposePostProcessing = postProcessingApi?.dispose
+
+  const importingAndOptimizingTheSceneApi = (await setupImportingAndOptimizingTheScene({
     scene,
     camera,
     renderer,
@@ -451,7 +471,7 @@ onMounted(async () => {
   })) as {
     dispose: () => void
   } | null
-  disposePostProcessing = postProcessingApi?.dispose
+  disposeImportingAndOptimizingTheScene = importingAndOptimizingTheSceneApi?.dispose
 
   bindPicking()
 })
@@ -502,6 +522,8 @@ onUnmounted(() => {
   disposeProceduralTerrain = undefined
   disposePostProcessing?.()
   disposePostProcessing = undefined
+  disposeImportingAndOptimizingTheScene?.()
+  disposeImportingAndOptimizingTheScene = undefined
 })
 </script>
 
@@ -525,10 +547,17 @@ onUnmounted(() => {
   height: 100%;
   background: #0b1220;
 
-  :deep(canvas) {
+  > :deep(canvas) {
     display: block;
     width: 100%;
     height: 100%;
   }
+}
+
+:deep(.profiler-toggle) {
+  top: 65px;
+}
+:deep(.profiler-mini-panel) {
+  top: 110px;
 }
 </style>
