@@ -105,20 +105,22 @@ export async function setupImportingAndOptimizingTheScene(
   scene.value.add(root)
   root.position.set(1, 1, 1)
 
+  const textureLoader = new THREE.TextureLoader()
+
   let dracoLoader: DRACOLoader | null = null
+  let loader: GLTFLoader | null = null
 
   const createGltfLoader = (): GLTFLoader => {
-    dracoLoader ??= new DRACOLoader()
+    dracoLoader = new DRACOLoader()
     dracoLoader.setDecoderPath(DRACO_DECODER_PATH)
-    const loader = new GLTFLoader()
+    loader = new GLTFLoader()
     loader.setDRACOLoader(dracoLoader)
-    return loader
   }
+  createGltfLoader()
 
   let modelScene: THREE.Group | THREE.Object3D | null = null
   let bakedTexture: THREE.Texture | null = null
   const loadModel = async (): Promise<void> => {
-    const loader = createGltfLoader()
     // const gltf = await loader.loadAsync('model/others/portal-separate.glb')
     const gltf = await loader.loadAsync('model/others/portal-merge.glb')
     bakedTexture = await new THREE.TextureLoader().loadAsync('/textures/baked/backed.jpg')
@@ -147,6 +149,7 @@ export async function setupImportingAndOptimizingTheScene(
     })
     const portalLightMaterial = new THREE.MeshBasicNodeMaterial({
       // color: 0xffffff
+      side:THREE.DoubleSide
     })
     const poleLightMaterial = new THREE.MeshBasicNodeMaterial({ color: 0xffffe5 })
 
@@ -170,12 +173,139 @@ export async function setupImportingAndOptimizingTheScene(
     poleLightRightMesh.material = poleLightMaterial
 
     portalLightMaterial.colorNode=Fn(()=>{
-      return vec3(uv(),1)
+      const noiseSpeed=float(0.1)
+      const noiseFrequency=float(5)
+      const noiseStrength=float(0.3)
+      const noise=mx_noise_float(
+        vec3(
+          uv().mul(noiseFrequency),
+          time.mul(noiseSpeed)
+        )
+      )
+        // .mul(noiseStrength)
+
+      noise.assign(
+        mx_noise_float(
+          vec3(
+            uv().add(noise).mul(noiseFrequency),
+            time.mul(noiseSpeed.add(0.1))
+          )
+        )
+          // .mul(0.5).add(0.5)
+          // .mul(noiseStrength)
+      )
+
+      // noise.addAssign(1)
+      // noise.mulAssign(0.5)
+//上下都得结果范围在[-1,1]才能映射到[0,1]
+//       noise.mulAssign(0.5)
+//       noise.addAssign(0.5)
+
+      const uvFromCenter = uv().sub(0.5).mul(2.0)
+      const distToCenter = uvFromCenter.length()
+
+      noise.addAssign(distToCenter.sub(0.5).mul(2))
+
+      const maskEdge=float(-0.2)
+      const maskAA=max(fwidth(noise),0.002)
+      const mask=smoothstep(
+        maskEdge.sub(maskAA),
+        maskEdge.add(maskAA),
+        noise
+      ) //smoothstep已经[0,1]了
+
+      const maskColor=color('red')
+      const outerColor=color('pink')
+
+      const finalColor=mix(maskColor,outerColor,mask)
+
+      return finalColor
     })()
+  }
+
+  let fireflyTexture:THREE.Texture|null=null
+  const createFirefly=async ()=>{
+    const radius=1
+    const count=20
+    const size =0.2
+    const length=3
+
+    const positions=new Float32Array(count*3)
+    const sizes=new Float32Array(count)
+
+    const sphericalPosition = new THREE.Vector3()
+    //这是在以原点为中心的球坐标里取一个随机点
+    for (let i = 0; i < count; i++) {
+      const spherical = new THREE.Spherical(
+        radius*(0.7+ 0.3*Math.random()),
+        Math.random() * Math.PI, // phi：从 +Y 往下偏多少
+        Math.random() * Math.PI * 2 // theta：绕 Y 轴转多少
+      )
+      //它只是把球坐标 (radius, theta, phi) 转成笛卡尔坐标 (x, y, z)，仍相对局部原点 (0,0,0)，不是世界坐标。
+      sphericalPosition.setFromSpherical(spherical)
+
+      const i3=i*3
+      positions[i3]=sphericalPosition.x
+      positions[i3+1]=sphericalPosition.y
+      positions[i3+2]=sphericalPosition.z
+
+      // positions[i3]=(Math.random()-0.5)*length
+      // positions[i3+1]=(Math.random()-0.5)*length
+      // positions[i3+2]=(Math.random()-0.5)*length
+
+      sizes[i]=Math.random()*size
+    }
+
+    const positionAttribute=new THREE.InstancedBufferAttribute(positions,3)
+    const sizeAttribute=new THREE.InstancedBufferAttribute(sizes,1)
+    //铁砧：positions / velocities / lives 要 compute 爆炸、每帧更新 → 必须 instancedArray。
+    //烟花：球面方向 CPU 预烘焙，动画只靠 uProgress → InstancedBufferAttribute 就够。
+    const seedPosition = instancedBufferAttribute(positionAttribute)
+    const seedSize = instancedBufferAttribute(sizeAttribute)
+    fireflyTexture = await textureLoader.loadAsync('/textures/particles/1.png')
+    const material = new THREE.PointsNodeMaterial({
+      sizeNode: seedSize,
+      // positionNode: seedPosition,
+      // alphaMap:fireflyTexture,// 灰度当透明度（常用 G 通道）
+      blending: THREE.AdditiveBlending,
+      transparent: true,
+      depthWrite: false,
+    })
+
+    const firefly= new THREE.Sprite(material)
+    firefly.count = count
+    // firefly.position.copy(position)
+    // root.worldToLocal(firefly.position)
+    firefly.position.y=radius
+    firefly.frustumCulled = false
+    root.add(firefly)
+
+    material.positionNode=Fn(()=>{
+      const offsetSpeed=float(1)
+      const offsetStrength=float(1)
+      const positionFromLocal=seedPosition.toVar()
+      positionFromLocal.y.addAssign(
+        sin(time.add(instanceIndex).mul(offsetSpeed))
+          .mul(offsetStrength)
+          .mul(seedSize)
+      )
+      // return seedPosition
+      return positionFromLocal
+    })()
+
+    material.opacityNode=Fn(()=>{
+      const uvFromCenter = uv().sub(0.5).mul(2.0)
+      const distToCenter = uvFromCenter.length()
+      const lightRadius=float(0.3)
+      const light=lightRadius.div(distToCenter).sub(lightRadius)
+      return light
+    })()
+
   }
 
   try {
     await loadModel()
+   await createFirefly()
   } catch (error) {
     console.error('[setupGpgpuFlowFieldParticlesPhaseOneTwo]', error)
   }
@@ -239,25 +369,13 @@ export async function setupImportingAndOptimizingTheScene(
       modelScene = null
     }
 
-    particles.base.positions?.dispose()
-    particles.base.positions = null
-
-    particles.lives?.dispose()
-    particles.lives = null
-
-    particles.positions?.dispose()
-    particles.positions = null
-
-    if (particles.mesh) {
-      ;(particles.mesh.material as THREE.Material)?.dispose()
-      particles.mesh = null
-    }
-
     disposeObject3D(root)
     scene.value?.remove(root)
 
     dracoLoader?.dispose()
     dracoLoader = null
+    // loader?.dispose()
+    loader = null
 
     slicePane?.dispose()
     slicePane = null
@@ -265,6 +383,7 @@ export async function setupImportingAndOptimizingTheScene(
     paneContainer = null
 
     bakedTexture?.dispose()
+    fireflyTexture?.dispose()
   }
 
   return { dispose }
